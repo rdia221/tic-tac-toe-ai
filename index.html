@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic-Tac-Toe AI (Minimax)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 4px;
+        }
+        .cell {
+            width: 100%;
+            height: 0;
+            padding-bottom: 100%;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            user-select: none;
+            font-size: 3rem;
+            font-family: 'Inter', sans-serif;
+            font-weight: 900;
+        }
+        .cell:hover:not([data-value="X"]):not([data-value="O"]) {
+            background-color: #f0fdf4;
+        }
+        .cell-content {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .x-player { color: #10b981; }
+        .o-player { color: #f87171; }
+        .disabled-interaction * {
+            pointer-events: none;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .game-status {
+            animation: fadeIn 0.5s ease-out;
+        }
+        .cell[data-value="O"] .cell-content {
+            animation: fadeIn 0.3s ease-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center p-4">
+
+    <div id="game-container" class="w-full max-w-sm bg-white shadow-2xl rounded-xl p-6 md:p-8 transform transition duration-500 hover:shadow-3xl">
+        
+        <h1 class="text-4xl font-extrabold text-gray-800 text-center mb-6">Tic-Tac-Toe AI</h1>
+        
+        <div id="game-status" class="game-status text-center mb-4 p-3 rounded-lg font-medium text-lg bg-green-100 text-green-700 shadow-inner">
+            Your Turn (X)
+        </div>
+        
+        <div id="board" class="board-grid border-4 border-gray-300 rounded-lg bg-gray-300 shadow-inner"></div>
+
+        <div class="mt-8 flex justify-center">
+            <button id="reset-button" class="px-6 py-3 bg-indigo-600 text-white font-bold rounded-full shadow-lg hover:bg-indigo-700 active:scale-95 transition duration-150 ease-in-out uppercase tracking-wider disabled:opacity-50" onclick="resetGame()">
+                New Game
+            </button>
+        </div>
+
+        <p class="text-xs text-center text-gray-400 mt-6">
+            Player: X | AI: O (Using Minimax Algorithm)
+        </p>
+
+    </div>
+
+    <script>
+        const API_KEY = "YOUR_GEMINI_API_KEY_HERE"; 
+
+        let board = Array(9).fill(' ');
+        let isGameOver = false;
+        let humanPlayer = 'X';
+        let aiPlayer = 'O';
+        let currentPlayer = humanPlayer;
+        let isAITurn = false;
+
+        const boardElement = document.getElementById('board');
+        const statusElement = document.getElementById('game-status');
+        const containerElement = document.getElementById('game-container');
+
+        const winConditions = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8],
+            [0, 3, 6], [1, 4, 7], [2, 5, 8],
+            [0, 4, 8], [2, 4, 6]
+        ];
+
+        function checkWin(p) {
+            return winConditions.some(condition => {
+                const [a, b, c] = condition;
+                return board[a] === p && board[b] === p && board[c] === p;
+            });
+        }
+
+        function isBoardFull() {
+            return !board.includes(' ');
+        }
+
+        function minimax(turn) {
+            if (checkWin(aiPlayer)) return 10;
+            if (checkWin(humanPlayer)) return -10;
+            if (isBoardFull()) return 0;
+
+            if (turn === aiPlayer) {
+                let best = -Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (board[i] === ' ') {
+                        board[i] = aiPlayer;
+                        let score = minimax(humanPlayer);
+                        board[i] = ' ';
+                        best = Math.max(best, score);
+                    }
+                }
+                return best;
+            } else {
+                let best = Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (board[i] === ' ') {
+                        board[i] = humanPlayer;
+                        let score = minimax(aiPlayer);
+                        board[i] = ' ';
+                        best = Math.min(best, score);
+                    }
+                }
+                return best;
+            }
+        }
+
+        function findBestMove() {
+            let bestScore = -Infinity;
+            let move = -1;
+
+            for (let i = 0; i < 9; i++) {
+                if (board[i] === ' ') {
+                    board[i] = aiPlayer;
+                    let score = minimax(humanPlayer);
+                    board[i] = ' ';
+                    if (score > bestScore) {
+                        bestScore = score;
+                        move = i;
+                    }
+                }
+            }
+            return move;
+        }
+
+        function updateStatus(message, colorClass = 'bg-green-100 text-green-700') {
+            statusElement.textContent = message;
+            statusElement.className = 'game-status text-center mb-4 p-3 rounded-lg font-medium text-lg shadow-inner ' + colorClass;
+        }
+
+        function renderBoard() {
+            boardElement.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell bg-white rounded-lg hover:shadow-md';
+                cell.setAttribute('data-index', i);
+                cell.setAttribute('data-value', board[i].trim());
+
+                const content = document.createElement('div');
+                content.className = 'cell-content';
+                
+                if (board[i] === humanPlayer) {
+                    content.textContent = humanPlayer;
+                    content.classList.add('x-player');
+                } else if (board[i] === aiPlayer) {
+                    content.textContent = aiPlayer;
+                    content.classList.add('o-player');
+                }
+
+                cell.appendChild(content);
+                
+                if (board[i] === ' ' && !isGameOver) {
+                    cell.addEventListener('click', () => handleMove(i));
+                }
+
+                boardElement.appendChild(cell);
+            }
+        }
+
+        function handleMove(index) {
+            if (isGameOver || isAITurn || board[index] !== ' ') return;
+
+            board[index] = humanPlayer;
+            renderBoard();
+
+            if (checkGameState()) return;
+
+            isAITurn = true;
+            containerElement.classList.add('disabled-interaction');
+            updateStatus("AI is thinking...", 'bg-yellow-100 text-yellow-700');
+
+            setTimeout(makeAIMove, 700);
+        }
+
+        function makeAIMove() {
+            const move = findBestMove();
+            if (move !== -1) {
+                board[move] = aiPlayer;
+                renderBoard();
+            }
+            checkGameState();
+            isAITurn = false;
+            containerElement.classList.remove('disabled-interaction');
+        }
+
+        function checkGameState() {
+            if (checkWin(humanPlayer)) {
+                isGameOver = true;
+                updateStatus("You Win! (X)", 'bg-blue-100 text-blue-700');
+                return true;
+            }
+            
+            if (checkWin(aiPlayer)) {
+                isGameOver = true;
+                updateStatus("AI Wins! (O)", 'bg-red-100 text-red-700');
+                return true;
+            }
+
+            if (isBoardFull()) {
+                isGameOver = true;
+                updateStatus("It's a Draw!", 'bg-gray-200 text-gray-700');
+                return true;
+            }
+            
+            currentPlayer = humanPlayer; 
+            updateStatus("Your Turn (" + humanPlayer + ")", 'bg-green-100 text-green-700');
+
+            return false;
+        }
+
+        window.resetGame = function() {
+            board.fill(' ');
+            isGameOver = false;
+            currentPlayer = humanPlayer;
+            isAITurn = false;
+            containerElement.classList.remove('disabled-interaction');
+            updateStatus("Your Turn (X)");
+            renderBoard();
+        }
+
+        document.addEventListener('DOMContentLoaded', resetGame);
+    </script>
+</body>
+</html>
